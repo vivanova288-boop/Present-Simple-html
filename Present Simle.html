@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎄 New Year Grammar Quest</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: linear-gradient(to bottom, #87ceeb, #e0f7fa); font-family: 'Comic Sans MS', cursive, sans-serif; min-height: 100vh; overflow: hidden; }
+    #container { width: 100%; max-width: 1100px; margin: 0 auto; padding: 20px; display: flex; gap: 20px; justify-content: center; align-items: flex-start; }
+    #left-panel { width: 240px; display: flex; flex-direction: column; gap: 15px; }
+    .panel { background: white; border-radius: 16px; padding: 16px; box-shadow: 0 6px 15px rgba(0,0,0,0.15); }
+    #stats { display: flex; justify-content: space-between; background: #ffeb3b; padding: 12px; border-radius: 12px; font-weight: bold; font-size: 18px; }
+    #goal { background: #4caf50; color: white; padding: 15px; border-radius: 12px; text-align: center; font-size: 18px; }
+    #lvl-tag { background: #2196f3; color: white; padding: 10px; border-radius: 12px; text-align: center; font-weight: bold; }
+    #master-progress { background: #e3f2fd; }
+    #game-area { position: relative; width: 500px; height: 500px; }
+    #grid { display: grid; gap: 8px; background: #cfa972; padding: 15px; border-radius: 15px; width: 100%; height: 100%; box-shadow: inset 0 0 10px rgba(0,0,0,0.2); }
+    .cell { background: #fff8e1; border: 2px solid #ffecb3; border-radius: 10px; font-size: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; user-select: none; transition: transform 0.1s, background 0.2s; }
+    .cell:hover { background: #fffde7; }
+    .cell.selected { outline: 4px solid #f44336; transform: scale(1.05); z-index: 10; }
+    .cell.matched { animation: vanish 0.4s forwards; }
+    @keyframes vanish { 0% { transform: scale(1); opacity: 1; } 100% { opacity: 0; transform: scale(0.2); } }
+    #results-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.9); display: none; flex-direction: column; justify-content: center; align-items: center; border-radius: 15px; z-index: 50; text-align: center; border: 5px solid #4caf50; }
+    #quiz-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 1000; }
+    #quiz-content { background: white; padding: 30px; border-radius: 20px; width: 90%; max-width: 500px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .quiz-btn { background: #2196f3; color: white; border: none; padding: 12px 20px; margin: 8px; border-radius: 12px; cursor: pointer; font-size: 18px; font-weight: bold; transition: 0.2s; }
+    .quiz-btn:hover { background: #1976d2; transform: translateY(-2px); }
+    .control-btn { width: 50px; height: 50px; border-radius: 50%; background: #9e9e9e; color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; border: none; align-self: center; }
+  </style>
+</head>
+<body>
+
+<div id="container">
+  <div id="left-panel">
+    <div class="panel" id="lvl-tag">Level <span id="lvl-display">1</span></div>
+    <div class="panel">
+      <div id="stats">
+        <span>🏆 <span id="score">0</span></span>
+        <span>⏱ <span id="timer">90</span></span>
+      </div>
+    </div>
+    <div class="panel" id="goal">
+      🎯 Goal: <span id="collected">0</span> / <span id="target">10</span> <span id="target-item-emoji">🎄</span>
+    </div>
+    <div class="panel" id="master-progress" style="display:none;">
+      📚 Questions left: <span id="remaining-questions">50</span>
+    </div>
+    <button class="control-btn" onclick="location.reload()">🔄</button>
+  </div>
+
+  <div id="game-area">
+    <div id="grid"></div>
+    <div id="results-overlay">
+      <h2 id="res-title" style="font-size: 40px; color: #2e7d32; margin-bottom: 10px;">Victory!</h2>
+      <p id="res-total" style="font-size: 24px; margin-bottom: 20px;"></p>
+      <button id="next-btn" style="background: #4caf50; color: white; padding: 15px 40px; border: none; border-radius: 12px; font-size: 22px; cursor: pointer; font-weight: bold;">▶️ NEXT</button>
+    </div>
+  </div>
+</div>
+
+<div id="quiz-modal">
+  <div id="quiz-content">
+    <h3 style="color: #d32f2f; margin-bottom: 15px;">📝 Knowledge Check</h3>
+    <div id="quiz-question" style="font-size: 20px; margin-bottom: 20px; min-height: 50px;"></div>
+    <div id="quiz-options"></div>
+    <div id="quiz-feedback" style="margin-top: 15px; height: 24px; font-weight: bold;"></div>
+  </div>
+</div>
+
+<script>
+// ✅ Функция addIds
+function addIds(arr, prefix) {
+  return arr.map((item, i) => ({ ...item, id: `${prefix}-${i + 1}` }));
+}
+
+// ПОЛНАЯ БАЗА ВОПРОСОВ (150+)
+const grammarData = {
+  1: addIds([
+    { q: "He ____ (play) the piano.", options: ["plays", "play"], a: "plays" },
+    { q: "I ____ (like) red apples.", options: ["likes", "like"], a: "like" },
+    { q: "She ____ (drink) milk.", options: ["drinks", "drink"], a: "drinks" },
+    { q: "They ____ (go) to school.", options: ["goes", "go"], a: "go" },
+    { q: "My cat ____ (sleep) a lot.", options: ["sleeps", "sleep"], a: "sleeps" },
+    { q: "We ____ (read) books.", options: ["reads", "read"], a: "read" },
+    { q: "The sun ____ (shine) bright.", options: ["shines", "shine"], a: "shines" },
+    { q: "You ____ (run) very fast.", options: ["runs", "run"], a: "run" },
+    { q: "Tom ____ (swim) in the pool.", options: ["swims", "swim"], a: "swims" },
+    { q: "Birds ____ (fly) in the sky.", options: ["flies", "fly"], a: "fly" },
+    { q: "My dad ____ (drive) a car.", options: ["drives", "drive"], a: "drives" },
+    { q: "We ____ (eat) breakfast.", options: ["eats", "eat"], a: "eat" },
+    { q: "Ann ____ (help) her mom.", options: ["helps", "help"], a: "helps" },
+    { q: "Dogs ____ (bark) at cats.", options: ["barks", "bark"], a: "bark" },
+    { q: "It ____ (rain) in autumn.", options: ["rains", "rain"], a: "rains" },
+    { q: "I ____ (wash) my hands.", options: ["washes", "wash"], a: "wash" },
+    { q: "She ____ (write) a letter.", options: ["writes", "write"], a: "writes" },
+    { q: "Children ____ (jump) high.", options: ["jumps", "jump"], a: "jump" },
+    { q: "My brother ____ (sing) well.", options: ["sings", "sing"], a: "sings" },
+    { q: "You ____ (draw) a house.", options: ["draws", "draw"], a: "draw" },
+    { q: "Kate ____ (cook) dinner.", options: ["cooks", "cook"], a: "cooks" },
+    { q: "The bus ____ (stop) here.", options: ["stops", "stop"], a: "stops" },
+    { q: "We ____ (live) in a city.", options: ["lives", "live"], a: "live" },
+    { q: "Grandma ____ (watch) TV.", options: ["watches", "watch"], a: "watches" },
+    { q: "Elephants ____ (eat) grass.", options: ["eats", "eat"], a: "eat" },
+    { q: "He ____ (clean) his room.", options: ["cleans", "clean"], a: "cleans" },
+    { q: "I ____ (listen) to music.", options: ["listens", "listen"], a: "listen" },
+    { q: "She ____ (smile) at me.", options: ["smiles", "smile"], a: "smiles" },
+    { q: "They ____ (skate) in winter.", options: ["skates", "skate"], a: "skate" },
+    { q: "The clock ____ (tick).", options: ["ticks", "tick"], a: "ticks" }
+  ], 'l1'),
+  2: addIds([
+    { q: "I ____ like spiders.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "She ____ eat meat.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "He ____ play tennis.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "We ____ live in Africa.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "They ____ speak Russian.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "It ____ snow in summer.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "You ____ drink coffee.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "My dog ____ bite.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "The boys ____ cry.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "A cat ____ bark.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "Mary ____ go to bed late.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "My parents ____ smoke.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "The car ____ work.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "We ____ have a car.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "He ____ like fish.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "I ____ want a cake.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "The student ____ talk.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "It ____ look good.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "You ____ know him.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "She ____ sing songs.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "I ____ read comics.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "The flower ____ smell.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "We ____ need help.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "They ____ buy toys.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "Tim ____ wash dishes.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "I ____ ride a bike.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "She ____ wear a hat.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "Birds ____ swim.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "It ____ taste sweet.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "You ____ understand.", options: ["don't", "doesn't"], a: "don't" }
+  ], 'l2'),
+  3: addIds([
+    { q: "____ you like candy?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ he go to school?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ she have a dog?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ they play games?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ it rain often?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ we have bread?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ Mary sing well?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ the cat sleep?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ you speak English?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ your dad work?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ the kids jump?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ I look funny?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ she drink juice?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ they live here?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ he like pizza?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ you know my name?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ the sun shine?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ we study math?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ your mom cook?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ it work?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ the dogs bark?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ you help me?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ she draw well?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ he run fast?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ they buy milk?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ you read books?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ it smell good?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ she want a doll?", options: ["Do", "Does"], a: "Does" },
+    { q: "____ they want toys?", options: ["Do", "Does"], a: "Do" },
+    { q: "____ your brother skate?", options: ["Do", "Does"], a: "Does" }
+  ], 'l3'),
+  4: addIds([
+    { q: "He ____ (play) every day.", options: ["plays", "play"], a: "plays" },
+    { q: "I ____ (not like) cats.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "____ she live in London?", options: ["Do", "Does"], a: "Does" },
+    { q: "They ____ (eat) fruit.", options: ["eats", "eat"], a: "eat" },
+    { q: "Does he ____ (have) a car?", options: ["has", "have"], a: "have" },
+    { q: "My sister ____ (not sing).", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "____ you drink milk?", options: ["Do", "Does"], a: "Do" },
+    { q: "It ____ (shine) bright.", options: ["shines", "shine"], a: "shines" },
+    { q: "We ____ (not go) to park.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "____ the bird fly?", options: ["Do", "Does"], a: "Does" },
+    { q: "Cats ____ (not bark).", options: ["don't", "doesn't"], a: "don't" },
+    { q: "Tom ____ (not swim).", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "____ they like apples?", options: ["Do", "Does"], a: "Do" },
+    { q: "I ____ (wash) my face.", options: ["washes", "wash"], a: "wash" },
+    { q: "She ____ (not help) us.", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "____ your mom cook?", options: ["Do", "Does"], a: "Does" },
+    { q: "You ____ (not run) fast.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "A dog ____ (run).", options: ["runs", "run"], a: "runs" },
+    { q: "____ he want juice?", options: ["Do", "Does"], a: "Does" },
+    { q: "They ____ (not drink) tea.", options: ["don't", "doesn't"], a: "don't" },
+    { q: "My dad ____ (drive).", options: ["drives", "drive"], a: "drives" },
+    { q: "____ you speak French?", options: ["Do", "Does"], a: "Do" },
+    { q: "The bus ____ (not stop).", options: ["don't", "doesn't"], a: "doesn't" },
+    { q: "We ____ (draw) stars.", options: ["draws", "draw"], a: "draw" },
+    { q: "She ____ (read) a book.", options: ["reads", "read"], a: "reads" },
+    { q: "____ it taste good?", options: ["Do", "Does"], a: "Does" },
+    { q: "I ____ (not know).", options: ["don't", "doesn't"], a: "don't" },
+    { q: "He ____ (smile).", options: ["smiles", "smile"], a: "smiles" },
+    { q: "____ they go to bed?", options: ["Do", "Does"], a: "Do" },
+    { q: "It ____ (not rain).", options: ["don't", "doesn't"], a: "doesn't" }
+  ], 'l4'),
+  5: addIds([
+    { a: "she likes apples", words: ["likes", "she", "apples"] },
+    { a: "i do not swim", words: ["not", "i", "do", "swim"] },
+    { a: "do you like milk", words: ["do", "like", "milk", "you"] },
+    { a: "he plays the piano", words: ["plays", "the", "he", "piano"] },
+    { a: "we go to school", words: ["go", "we", "school", "to"] },
+    { a: "does he play football", words: ["does", "football", "he", "play"] },
+    { a: "my cat is fat", words: ["fat", "my", "is", "cat"] },
+    { a: "they do not cry", words: ["do", "they", "not", "cry"] },
+    { a: "she does not cook", words: ["does", "not", "she", "cook"] },
+    { a: "i wash my hands", words: ["wash", "my", "hands", "i"] },
+    { a: "do birds fly high", words: ["do", "birds", "fly", "high"] },
+    { a: "it is a big dog", words: ["is", "a", "dog", "it", "big"] },
+    { a: "we like ice cream", words: ["ice", "we", "like", "cream"] },
+    { a: "he does not jump", words: ["does", "not", "jump", "he"] },
+    { a: "she helps her mom", words: ["her", "helps", "mom", "she"] },
+    { a: "do they live here", words: ["do", "live", "they", "here"] },
+    { a: "i am a student", words: ["a", "i", "am", "student"] },
+    { a: "they run in the park", words: ["run", "the", "in", "park", "they"] },
+    { a: "does she read books", words: ["does", "books", "read", "she"] },
+    { a: "my dad drives a car", words: ["drives", "car", "a", "dad", "my"] },
+    { a: "it rains in autumn", words: ["in", "rains", "it", "autumn"] },
+    { a: "we drink orange juice", words: ["drink", "orange", "juice", "we"] },
+    { a: "he has a big house", words: ["a", "house", "big", "he", "has"] },
+    { a: "you are my best friend", words: ["are", "best", "friend", "you", "my"] },
+    { a: "sun shines in the sky", words: ["shines", "in", "the", "sky", "sun"] },
+    { a: "i do not want cake", words: ["do", "not", "want", "cake", "i"] },
+    { a: "she watches tv at night", words: ["watches", "tv", "at", "night", "she"] },
+    { a: "does it look good", words: ["does", "look", "good", "it"] },
+    { a: "they play with a ball", words: ["play", "with", "a", "ball", "they"] },
+    { a: "we love our green park", words: ["love", "our", "green", "park", "we"] }
+  ], 'l5')
+};
+
+let currentLevel = 1, score = 0, collected = 0, timeLeft = 90, timerId = null;
+let gameActive = true, cells = [], first = null, size = 6, targetCount = 10;
+let matchesCounter = 0; 
+let isQuizPending = false; 
+let isProcessing = false;
+let availableQuestions = []; 
+const items = ["🎄", "🎁", "⭐", "❄️", "🔔"];
+
+// 🔹 Режим Мастера
+let masterPool = [];
+let masterRoundRobinIndex = 0;
+let isMasterMode = false;
+
+function refreshQuestionPool() {
+  const levelPool = grammarData[currentLevel] || grammarData[1];
+  availableQuestions = [...levelPool];
+}
+
+function initMasterPool() {
+  // Собираем ВСЕ вопросы 1–5
+  let allQuestions = [];
+  for (let lvl = 1; lvl <= 5; lvl++) {
+    const questions = grammarData[lvl] || [];
+    questions.forEach(q => {
+      allQuestions.push({ ...q, level: lvl });
+    });
+  }
+  
+  // Перемешиваем и берём 50 случайных
+  allQuestions.sort(() => Math.random() - 0.5);
+  masterPool = allQuestions.slice(0, 50);
+  
+  masterRoundRobinIndex = 0;
+  isMasterMode = true;
+  updateMasterProgress();
+}
+
+function updateMasterProgress() {
+  const remaining = isMasterMode ? masterPool.length : 0;
+  document.getElementById("remaining-questions").textContent = remaining;
+  document.getElementById("master-progress").style.display = isMasterMode ? "block" : "none";
+}
+
+function startTimer() {
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    if (!gameActive) return;
+    timeLeft--;
+    document.getElementById("timer").textContent = timeLeft;
+    if (timeLeft <= 0) {
+      // В режиме Мастера — не проигрываем по таймеру
+      if (isMasterMode) {
+        timeLeft = 90;
+        document.getElementById("timer").textContent = timeLeft;
+      } else {
+        endLevel(false);
+      }
+    }
+  }, 1000);
+}
+
+function showGrammarQuiz(forcedQuestion = null) {
+  if (collected >= targetCount && !isMasterMode) return;
+  if (availableQuestions.length === 0 && !isMasterMode) refreshQuestionPool();
+
+  gameActive = false;
+  isQuizPending = true;
+
+  const modal = document.getElementById("quiz-modal");
+  const qEl = document.getElementById("quiz-question");
+  const optEl = document.getElementById("quiz-options");
+  const fbEl = document.getElementById("quiz-feedback");
+
+  modal.style.display = "flex";
+  fbEl.textContent = "";
+  fbEl.style.color = "";
+  optEl.innerHTML = "";
+
+  let qIndex;
+  let q;
+  if (forcedQuestion) {
+    q = forcedQuestion;
+    qIndex = null;
+  } else {
+    qIndex = Math.floor(Math.random() * availableQuestions.length);
+    q = availableQuestions[qIndex];
+  }
+
+  let firstAttempt = true;
+
+  const finishQuiz = () => {
+    if (!isMasterMode && qIndex !== null) {
+      availableQuestions.splice(qIndex, 1);
+    }
+    setTimeout(() => {
+      modal.style.display = "none";
+      gameActive = true;
+      isQuizPending = false;
+      startTimer();
+    }, 600);
+  };
+
+  const nextQuestion = () => {
+    fbEl.textContent = "";
+    optEl.innerHTML = "";
+    setTimeout(() => {
+      if (isMasterMode) {
+        showMasterQuiz();
+      } else {
+        showGrammarQuiz();
+      }
+    }, 300);
+  };
+
+  if (q.q) {
+    qEl.textContent = q.q.replace("____", "_______");
+    q.options.forEach(opt => {
+      const btn = document.createElement("button");
+      btn.className = "quiz-btn";
+      btn.textContent = opt;
+      btn.onclick = () => {
+        if (opt === q.a) {
+          if (firstAttempt) {
+            fbEl.textContent = isMasterMode 
+              ? `✅ L${q.level}: First try!` 
+              : "✅ Great! First try!";
+            fbEl.style.color = "green";
+            if (isMasterMode) {
+              masterPool = masterPool.filter(item => !(item.id === q.id && item.level === q.level));
+              updateMasterProgress();
+            }
+            finishQuiz();
+          } else {
+            fbEl.textContent = isMasterMode
+              ? `✅ L${q.level}: Correct! But need first try. Next...`
+              : "✅ Correct! But need first try. Next question...";
+            fbEl.style.color = "orange";
+            nextQuestion();
+          }
+        } else {
+          firstAttempt = false;
+          fbEl.textContent = "❌ Try again.";
+          fbEl.style.color = "red";
+          const buttons = optEl.querySelectorAll("button");
+          buttons.forEach(b => b.disabled = true);
+          setTimeout(() => buttons.forEach(b => b.disabled = false), 600);
+        }
+      };
+      optEl.appendChild(btn);
+    });
+  } else {
+    qEl.innerHTML = `Build the sentence:<br>${isMasterMode ? `<small>(L${q.level})</small><br>` : ''}<div id="word-dropzone" style="min-height:45px; border-bottom:2px dashed #2196f3; margin:15px; padding:5px; font-size:24px; color:#2196f3;"></div>`;
+    const dropzone = document.getElementById("word-dropzone");
+    let userWords = [];
+    const shuffledWords = [...q.words].sort(() => Math.random() - 0.5);
+    const buttons = [];
+
+    shuffledWords.forEach(word => {
+      const b = document.createElement("button");
+      b.className = "quiz-btn";
+      b.textContent = word;
+      b.onclick = () => {
+        if (userWords.length < q.words.length && !b.disabled) {
+          userWords.push(word);
+          dropzone.textContent = userWords.join(" ");
+          b.disabled = true;
+          b.style.opacity = "0.5";
+
+          if (userWords.length === q.words.length) {
+            const userAnswer = userWords.join(" ").toLowerCase().trim();
+            const correctAnswer = q.a.toLowerCase().trim();
+
+            if (userAnswer === correctAnswer) {
+              if (firstAttempt) {
+                fbEl.textContent = isMasterMode
+                  ? `✨ L${q.level}: Perfect! First try!`
+                  : "✨ Perfect! First try!";
+                fbEl.style.color = "green";
+                if (isMasterMode) {
+                  masterPool = masterPool.filter(item => !(item.id === q.id && item.level === q.level));
+                  updateMasterProgress();
+                }
+                finishQuiz();
+              } else {
+                fbEl.textContent = isMasterMode
+                  ? `✅ L${q.level}: Correct! But need first try. Next...`
+                  : "✅ Correct! But need first try. Next question...";
+                fbEl.style.color = "orange";
+                nextQuestion();
+              }
+            } else {
+              firstAttempt = false;
+              fbEl.textContent = "❌ Incorrect. Rearrange and try again.";
+              fbEl.style.color = "red";
+              setTimeout(() => {
+                userWords = [];
+                dropzone.textContent = "";
+                buttons.forEach(btn => {
+                  btn.disabled = false;
+                  btn.style.opacity = "1";
+                });
+              }, 800);
+            }
+          }
+        }
+      };
+      optEl.appendChild(b);
+      buttons.push(b);
+    });
+  }
+}
+
+function showMasterQuiz() {
+  if (masterPool.length === 0) return;
+
+  gameActive = false;
+  isQuizPending = true;
+
+  const modal = document.getElementById("quiz-modal");
+  const qEl = document.getElementById("quiz-question");
+  const optEl = document.getElementById("quiz-options");
+  const fbEl = document.getElementById("quiz-feedback");
+
+  modal.style.display = "flex";
+  fbEl.textContent = "";
+  fbEl.style.color = "";
+  optEl.innerHTML = "";
+
+  let question = null;
+  let attempt = 0;
+  const levels = [1, 2, 3, 4, 5];
+  
+  while (!question && attempt < 10) {
+    const targetLevel = levels[masterRoundRobinIndex % 5];
+    const candidates = masterPool.filter(q => q.level === targetLevel);
+    if (candidates.length > 0) {
+      question = candidates[0];
+    } else {
+      masterRoundRobinIndex++;
+    }
+    attempt++;
+  }
+
+  if (!question) {
+    question = masterPool[0];
+  }
+
+  masterRoundRobinIndex++;
+
+  let firstAttempt = true;
+
+  const finishQuiz = () => {
+    masterPool = masterPool.filter(q => !(q.id === question.id && q.level === question.level));
+    updateMasterProgress();
+    setTimeout(() => {
+      modal.style.display = "none";
+      gameActive = true;
+      isQuizPending = false;
+      startTimer();
+    }, 600);
+  };
+
+  const nextQuestion = () => {
+    fbEl.textContent = "";
+    optEl.innerHTML = "";
+    setTimeout(() => showMasterQuiz(), 300);
+  };
+
+  if (question.q) {
+    qEl.textContent = `L${question.level}: ` + question.q.replace("____", "_______");
+    question.options.forEach(opt => {
+      const btn = document.createElement("button");
+      btn.className = "quiz-btn";
+      btn.textContent = opt;
+      btn.onclick = () => {
+        if (opt === question.a) {
+          if (firstAttempt) {
+            fbEl.textContent = `✅ L${question.level}: First try!`;
+            fbEl.style.color = "green";
+            finishQuiz();
+          } else {
+            fbEl.textContent = `✅ L${question.level}: Correct! But need first try. Next...`;
+            fbEl.style.color = "orange";
+            nextQuestion();
+          }
+        } else {
+          firstAttempt = false;
+          fbEl.textContent = "❌ Try again.";
+          fbEl.style.color = "red";
+          const buttons = optEl.querySelectorAll("button");
+          buttons.forEach(b => b.disabled = true);
+          setTimeout(() => buttons.forEach(b => b.disabled = false), 600);
+        }
+      };
+      optEl.appendChild(btn);
+    });
+  } else {
+    qEl.innerHTML = `Build the sentence:<br><small>L${question.level}</small><br><div id="word-dropzone" style="min-height:45px; border-bottom:2px dashed #2196f3; margin:15px; padding:5px; font-size:24px; color:#2196f3;"></div>`;
+    const dropzone = document.getElementById("word-dropzone");
+    let userWords = [];
+    const shuffledWords = [...question.words].sort(() => Math.random() - 0.5);
+    const buttons = [];
+
+    shuffledWords.forEach(word => {
+      const b = document.createElement("button");
+      b.className = "quiz-btn";
+      b.textContent = word;
+      b.onclick = () => {
+        if (userWords.length < question.words.length && !b.disabled) {
+          userWords.push(word);
+          dropzone.textContent = userWords.join(" ");
+          b.disabled = true;
+          b.style.opacity = "0.5";
+
+          if (userWords.length === question.words.length) {
+            const userAnswer = userWords.join(" ").toLowerCase().trim();
+            const correctAnswer = question.a.toLowerCase().trim();
+
+            if (userAnswer === correctAnswer) {
+              if (firstAttempt) {
+                fbEl.textContent = `✨ L${question.level}: Perfect! First try!`;
+                fbEl.style.color = "green";
+                finishQuiz();
+              } else {
+                fbEl.textContent = `✅ L${question.level}: Correct! But need first try. Next...`;
+                fbEl.style.color = "orange";
+                nextQuestion();
+              }
+            } else {
+              firstAttempt = false;
+              fbEl.textContent = "❌ Rearrange and try again.";
+              fbEl.style.color = "red";
+              setTimeout(() => {
+                userWords = [];
+                dropzone.textContent = "";
+                buttons.forEach(btn => {
+                  btn.disabled = false;
+                  btn.style.opacity = "1";
+                });
+              }, 800);
+            }
+          }
+        }
+      };
+      optEl.appendChild(b);
+      buttons.push(b);
+    });
+  }
+}
+
+function initLevel(lvl) {
+  currentLevel = lvl;
+  collected = 0;
+  matchesCounter = 0;
+  isQuizPending = false;
+  isProcessing = false;
+  timeLeft = 90;
+  targetCount = 5 + (lvl * 2);
+
+  // 🔹 Активируем режим Мастера с 6 уровня
+  if (lvl >= 6 && !isMasterMode) {
+    initMasterPool();
+  }
+
+  if (lvl < 6) {
+    refreshQuestionPool();
+  }
+
+  document.getElementById("lvl-display").textContent = lvl;
+  document.getElementById("target").textContent = targetCount;
+  document.getElementById("collected").textContent = "0";
+  document.getElementById("target-item-emoji").textContent = items[(lvl - 1) % items.length];
+  document.getElementById("results-overlay").style.display = "none";
+  
+  // Размер поля: 6 (L1-2), 7 (L3-5), 8 (L6+)
+  size = lvl < 3 ? 6 : (lvl < 6 ? 7 : 8);
+  const grid = document.getElementById("grid");
+  grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  grid.innerHTML = "";
+  cells = [];
+  
+  for (let i = 0; i < size * size; i++) {
+    const c = document.createElement("div");
+    c.className = "cell";
+    c.dataset.index = i;
+    c.textContent = items[Math.floor(Math.random() * items.length)];
+    c.onclick = () => selectCell(c);
+    grid.appendChild(c);
+    cells.push(c);
+  }
+  
+  while (checkMatches(true)) {
+    for (let i = 0; i < cells.length; i++) {
+      cells[i].textContent = items[Math.floor(Math.random() * items.length)];
+    }
+  }
+
+  updateMasterProgress();
+  gameActive = true;
+  startTimer();
+}
+
+function selectCell(c) {
+  if (!gameActive || isQuizPending || isProcessing) return;
+  
+  if (!first) {
+    first = c;
+    c.classList.add("selected");
+  } else {
+    const i1 = parseInt(first.dataset.index), i2 = parseInt(c.dataset.index);
+    const dist = Math.abs(i1 % size - i2 % size) + Math.abs(Math.floor(i1 / size) - Math.floor(i2 / size));
+    if (dist === 1) {
+      swap(first, c);
+      setTimeout(() => {
+        const hadMatch = checkMatches();
+        if (!hadMatch) {
+          swap(first, c);
+        }
+      }, 300);
+    }
+    first.classList.remove("selected");
+    first = null;
+  }
+}
+
+function swap(a, b) { 
+  let t = a.textContent; 
+  a.textContent = b.textContent; 
+  b.textContent = t; 
+}
+
+function checkMatches(initialCheck = false) {
+  let matched = new Set();
+  const targetEmoji = items[(currentLevel - 1) % items.length];
+  
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size - 2; c++) {
+      const i = r * size + c;
+      if (
+        cells[i].textContent &&
+        cells[i].textContent === cells[i+1].textContent &&
+        cells[i].textContent === cells[i+2].textContent
+      ) {
+        matched.add(i); matched.add(i+1); matched.add(i+2);
+      }
+    }
+  }
+
+  for (let c = 0; c < size; c++) {
+    for (let r = 0; r < size - 2; r++) {
+      const i = r * size + c;
+      if (
+        cells[i].textContent &&
+        cells[i].textContent === cells[i+size].textContent &&
+        cells[i].textContent === cells[i+size*2].textContent
+      ) {
+        matched.add(i); matched.add(i+size); matched.add(i+size*2);
+      }
+    }
+  }
+
+  if (matched.size === 0) return false;
+
+  if (initialCheck) return true;
+
+  isProcessing = true;
+  matchesCounter++;
+
+  matched.forEach(idx => {
+    if (cells[idx].textContent === targetEmoji) {
+      collected++;
+      document.getElementById("collected").textContent = collected;
+    }
+    cells[idx].classList.add("matched");
+  });
+
+  score += matched.size * 10;
+  document.getElementById("score").textContent = score;
+
+  setTimeout(() => {
+    matched.forEach(idx => {
+      cells[idx].classList.remove("matched");
+      cells[idx].textContent = "";
+    });
+    fillEmpty();
+  }, 400);
+
+  return true;
+}
+
+function fillEmpty() {
+  for (let c = 0; c < size; c++) {
+    let empty = 0;
+    for (let r = size - 1; r >= 0; r--) {
+      let idx = r * size + c;
+      if (cells[idx].textContent === "") empty++;
+      else if (empty > 0) {
+        cells[(r + empty) * size + c].textContent = cells[idx].textContent;
+        cells[idx].textContent = "";
+      }
+    }
+    for (let r = 0; r < empty; r++) {
+      cells[r * size + c].textContent = items[Math.floor(Math.random() * items.length)];
+    }
+  }
+
+  setTimeout(() => {
+    const hadMatches = checkMatches();
+    if (!hadMatches) {
+      isProcessing = false;
+      if (gameActive && !isQuizPending) {
+        if (isMasterMode) {
+          // 🔹 Квиз после КАЖДОЙ строки в Мастере
+          if (matchesCounter >= 1) {
+            matchesCounter = 0;
+            setTimeout(showMasterQuiz, 200);
+          }
+          // 🔹 И + проверка цели (как в обычных уровнях!)
+          if (collected >= targetCount) {
+            endLevel(true);
+          }
+        } else {
+          // Обычные уровни
+          if (collected >= targetCount) {
+            endLevel(true);
+          } else {
+            const threshold = currentLevel === 1 ? 1 : 2;
+            if (matchesCounter >= threshold) {
+              matchesCounter = 0;
+              setTimeout(showGrammarQuiz, 200);
+            }
+          }
+        }
+      }
+    }
+  }, 300);
+}
+
+function endLevel(win) {
+  gameActive = false;
+  clearInterval(timerId);
+  
+  const overlay = document.getElementById("results-overlay");
+  overlay.style.display = "flex";
+  
+  if (win) {
+    document.getElementById("res-title").textContent = "🎉 VICTORY!";
+    document.getElementById("res-total").textContent = `SCORE: ${score}`;
+    
+    const btn = document.getElementById("next-btn");
+    // Если вопросов не осталось — показываем финал сразу
+    if (isMasterMode && masterPool.length === 0) {
+      btn.textContent = "🏆 FINAL!";
+      btn.onclick = endGameMaster;
+    } else {
+      btn.textContent = "▶️ NEXT";
+      btn.onclick = () => {
+        if (isMasterMode && masterPool.length === 0) {
+          endGameMaster();
+        } else {
+          nextLevel();
+        }
+      };
+    }
+  } else {
+    document.getElementById("res-title").textContent = "❄️ TIME'S UP";
+    document.getElementById("res-total").textContent = `SCORE: ${score}`;
+    document.getElementById("next-btn").textContent = "▶️ NEXT";
+    document.getElementById("next-btn").onclick = nextLevel;
+  }
+}
+
+function endGameMaster() {
+  gameActive = false;
+  clearInterval(timerId);
+  const overlay = document.getElementById("results-overlay");
+  overlay.style.display = "flex";
+  document.getElementById("res-title").innerHTML = "🏆 GRAMMAR MASTER!";
+  document.getElementById("res-total").innerHTML = `
+    ✅ All <strong>50</strong> questions perfectly mastered!<br>
+    🎉 You're a true English champion!
+  `;
+  const btn = document.getElementById("next-btn");
+  btn.textContent = "🔄 NEW GAME";
+  btn.onclick = () => location.reload();
+}
+
+function nextLevel() { 
+  if (isMasterMode && masterPool.length === 0) {
+    endGameMaster();
+    return;
+  }
+  initLevel(currentLevel + 1); 
+}
+
+// Запуск игры
+initLevel(1);
+</script>
+</body>
+</html>
+
